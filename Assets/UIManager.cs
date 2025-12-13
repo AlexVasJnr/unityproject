@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Collections;
 using System.Collections.Generic;
 
 public class UIManager : MonoBehaviour
@@ -25,20 +26,31 @@ public class UIManager : MonoBehaviour
     [Header("Shop")]
     public GameObject shopPanel;
     public Transform packListContainer;
-    public GameObject packButtonPrefab; 
+    public GameObject packButtonPrefab;
     public TMP_Text resultsText;
+
+    [Header("Simple Pack Popup")]
+    public GameObject packPopupPanel;
+    public Image packCardImage;
+    public TMP_Text packPopupText;
 
     private HouseInfo currentHouse;
     public List<HouseInfo> unlockedPacks = new List<HouseInfo>();
 
-
     void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         Instance = this;
 
-        housePopupPanel.SetActive(false);
-        questionPanel.SetActive(false);
-        shopPanel.SetActive(false);
+        if (housePopupPanel != null) housePopupPanel.SetActive(false);
+        if (questionPanel != null) questionPanel.SetActive(false);
+        if (shopPanel != null) shopPanel.SetActive(false);
+        if (packPopupPanel != null) packPopupPanel.SetActive(false);
     }
 
     public void OpenHousePopup(HouseInfo info)
@@ -54,7 +66,6 @@ public class UIManager : MonoBehaviour
         actionButton.onClick.RemoveAllListeners();
         actionButton.onClick.AddListener(OpenSecondaryPanel);
 
-        // PACK UNLOCK SYSTEM
         if (!unlockedPacks.Contains(info))
         {
             unlockedPacks.Add(info);
@@ -104,16 +115,10 @@ public class UIManager : MonoBehaviour
             Debug.Log("Wrong! -20 currency.");
         }
 
-        // Close question panel
         questionPanel.SetActive(false);
-
-        // Close house panel (in case it's still active)
         housePopupPanel.SetActive(false);
-
-        // Optionally clear current house reference
         currentHouse = null;
     }
-
 
     public void OpenShop()
     {
@@ -135,44 +140,95 @@ public class UIManager : MonoBehaviour
 
         txt.text = info.packName;
 
+        btn.onClick.RemoveAllListeners();
         btn.onClick.AddListener(() => OpenPack(info));
     }
 
-
-
     public void OpenPack(HouseInfo house)
     {
+        if (house == null)
+        {
+            Debug.LogError("OpenPack called with null house.");
+            return;
+        }
+
+        if (house.packCards == null)
+        {
+            Debug.LogError("PackCards not assigned for house: " + house.houseName);
+            return;
+        }
+
+        if (packPopupPanel == null || packPopupText == null || packCardImage == null)
+        {
+            Debug.LogError("Pack popup UI references are not assigned in UIManager.");
+            return;
+        }
+
         CardDatabase db = house.packCards;
 
+        if (db.uncommonCards.Count == 0 || db.rareCards.Count == 0 || db.epicCards.Count == 0 || db.legendaryCards.Count == 0)
+        {
+            Debug.LogError("One or more rarity lists are empty in CardDatabase: " + db.name);
+            return;
+        }
+
         int roll = Random.Range(1, 101);
-        string rarity = "";
-        string card = "";
+
+        string rarity;
+        string rarityColor;
+        string card;
 
         if (roll <= 60)
         {
             rarity = "Uncommon";
+            rarityColor = "#3DFF57";
             card = db.uncommonCards[Random.Range(0, db.uncommonCards.Count)];
         }
         else if (roll <= 85)
         {
             rarity = "Rare";
+            rarityColor = "#3DA5FF";
             card = db.rareCards[Random.Range(0, db.rareCards.Count)];
         }
         else if (roll <= 97)
         {
             rarity = "Epic";
+            rarityColor = "#B03DFF";
             card = db.epicCards[Random.Range(0, db.epicCards.Count)];
         }
         else
         {
             rarity = "Legendary";
+            rarityColor = "#FFD34D";
             card = db.legendaryCards[Random.Range(0, db.legendaryCards.Count)];
+        }
+
+        if (InventoryManager.Instance == null)
+        {
+            Debug.LogError("InventoryManager.Instance is missing in the scene.");
+            return;
         }
 
         InventoryManager.Instance.AddCard(card);
 
-        resultsText.text =
+        string displayText =
             $"Opened <b>{house.packName}</b>\n" +
-            $"<color=yellow>{rarity}:</color> {card}";
+            $"<color={rarityColor}><b>{rarity}</b></color>\n" +
+            $"<b>{card}</b>";
+
+        StopCoroutine(nameof(ShowPackForSeconds));
+        StartCoroutine(ShowPackForSeconds(null, displayText));
+    }
+
+    private IEnumerator ShowPackForSeconds(Sprite cardSprite, string text)
+    {
+        packCardImage.sprite = cardSprite;
+        packPopupText.text = text;
+
+        packPopupPanel.SetActive(true);
+
+        yield return new WaitForSeconds(5f);
+
+        packPopupPanel.SetActive(false);
     }
 }

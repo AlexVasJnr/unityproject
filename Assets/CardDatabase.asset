@@ -12,7 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94af9dabb73bfd0468ae2856688d4a9b, type: 3}
   m_Name: CardDatabase
   m_EditorClassIdentifier: 
-  uncommonCards: []
-  rareCards: []
-  epicCards: []
-  legendaryCards: []
+  uncommonCards:
+  - brick
+  - road
+  rareCards:
+  - bench
+  epicCards:
+  - rail
+  legendaryCards:
+  - cafe
